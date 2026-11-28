@@ -4,3 +4,5 @@ resources:
   - helmrelease.yaml
   - roon-source.yaml
   - samba.yaml
+  - tailscale.yaml
+  - tailscale-secret.yaml

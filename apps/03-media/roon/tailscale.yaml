@@ -1,0 +1,14 @@
+# Persistent state for the tailscale sidecar (see postRenderers patch in
+# helmrelease.yaml) so the pod keeps its node identity across restarts.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: roon-tailscale-state
+  namespace: default
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi
+  storageClassName: longhorn

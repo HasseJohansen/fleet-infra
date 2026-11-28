@@ -12,6 +12,71 @@ spec:
         kind: GitRepository
         name: roon-repo
   interval: 10m
+  postRenderers:
+    - kustomize:
+        patches:
+          # Strategic-merge patch on the chart-rendered Deployment: adds a
+          # kernel-mode Tailscale sidecar so the pod (hostNetwork) gets its own
+          # 100.x tailnet identity and Roon ARC no longer depends on the
+          # subnet route. Containers/volumes merge by name; the roon container
+          # is only touched additively (extra volumeMount).
+          - target:
+              kind: Deployment
+              name: roon
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: roon
+                namespace: default
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: roon
+                        volumeMounts:
+                          - name: tailscale-sock
+                            mountPath: /var/run/tailscale
+                      - name: tailscale
+                        image: ghcr.io/tailscale/tailscale:v1.104.7
+                        imagePullPolicy: IfNotPresent
+                        env:
+                          - name: TS_USERSPACE
+                            value: "false"
+                          - name: TS_AUTHKEY
+                            valueFrom:
+                              secretKeyRef:
+                                name: roon-tailscale-auth
+                                key: TS_AUTHKEY
+                          - name: TS_HOSTNAME
+                            value: roon-core
+                          - name: TS_STATE_DIR
+                            value: /var/lib/tailscale
+                          - name: TS_AUTH_ONCE
+                            value: "true"
+                          - name: TS_ACCEPT_DNS
+                            value: "false"
+                        securityContext:
+                          capabilities:
+                            add:
+                              - NET_ADMIN
+                        volumeMounts:
+                          - name: tailscale-state
+                            mountPath: /var/lib/tailscale
+                          - name: tailscale-sock
+                            mountPath: /var/run/tailscale
+                          - name: tun
+                            mountPath: /dev/net/tun
+                    volumes:
+                      - name: tailscale-state
+                        persistentVolumeClaim:
+                          claimName: roon-tailscale-state
+                      - name: tailscale-sock
+                        emptyDir: {}
+                      - name: tun
+                        hostPath:
+                          path: /dev/net/tun
+                          type: CharDevice
   values:
     image:
       tag: 2.0.1727 # {"$imagepolicy": "flux-system:roon:tag"}
