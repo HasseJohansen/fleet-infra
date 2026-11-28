@@ -52,6 +52,11 @@ spec:
                             value: roon-core
                           - name: TS_STATE_DIR
                             value: /var/lib/tailscale
+                          # containerboot defaults to the kube "tailscale" secret
+                          # state store when running in k8s; disable it so state
+                          # lives in TS_STATE_DIR (the roon-tailscale-state PVC)
+                          - name: TS_KUBE_SECRET
+                            value: ""
                           - name: TS_AUTH_ONCE
                             value: "true"
                           - name: TS_ACCEPT_DNS
