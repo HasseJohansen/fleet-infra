@@ -13,7 +13,7 @@ data:
     {
       "uid": "spamd-overview",
       "title": "spamd — Spam vs Ham",
-      "description": "spamd (SpamAssassin) scan results, parsed from spamd pod logs by spamd-exporter (mail namespace). spamd logs only the Message-ID, not the envelope sender: 'sender' = full Message-ID, 'domain' = its domain part. Share/top-N panels use windowed gauges (spamd_window_*) recomputed from the logs, so one-off spammers show up immediately; trend panels use rate() on the cumulative counters. All panels follow the dashboard time picker via $__range; the windowed panels have data for the 1h/6h/24h/7d/30d quick ranges.",
+      "description": "spamd (SpamAssassin) scan results, parsed from spamd pod logs by spamd-exporter (mail namespace). spamd logs only the Message-ID, not the envelope sender: 'sender' = full Message-ID, 'domain' = its domain part. Share/top-N panels use counter diffs over the dashboard time range (sum(x) - sum(x offset $__range)), so one-off spammers show up immediately and every range works; trend panels use rate() on the cumulative counters. All panels follow the dashboard time picker.",
       "tags": [
         "mail",
         "spam",
@@ -24,7 +24,7 @@ data:
       "graphTooltip": 1,
       "refresh": "1m",
       "schemaVersion": 39,
-      "version": 3,
+      "version": 4,
       "time": {
         "from": "now-24h",
         "to": "now"
@@ -47,7 +47,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (verdict) (spamd_window_messages{window=\"$__range\"})",
+              "expr": "clamp_min(sum by (verdict) (spamd_messages_total) - sum by (verdict) (spamd_messages_total offset $__range), 0)",
               "legendFormat": "{{verdict}}",
               "instant": true
             }
@@ -94,7 +94,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "100 * sum(spamd_window_messages{window=\"$__range\",verdict=\"spam\"}) / clamp_min(sum(spamd_window_messages{window=\"$__range\"}), 1)",
+              "expr": "100 * clamp_min(sum(spamd_messages_total{verdict=\"spam\"}) - sum(spamd_messages_total{verdict=\"spam\"} offset $__range), 0) / clamp_min(sum(spamd_messages_total) - sum(spamd_messages_total offset $__range), 1)",
               "instant": true
             }
           ],
@@ -154,13 +154,13 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(spamd_window_messages{window=\"$__range\",verdict=\"spam\"})",
+              "expr": "clamp_min(sum(spamd_messages_total{verdict=\"spam\"}) - sum(spamd_messages_total{verdict=\"spam\"} offset $__range), 0)",
               "legendFormat": "spam",
               "instant": true
             },
             {
               "refId": "B",
-              "expr": "sum(spamd_window_messages{window=\"$__range\",verdict=\"ham\"})",
+              "expr": "clamp_min(sum(spamd_messages_total{verdict=\"ham\"}) - sum(spamd_messages_total{verdict=\"ham\"} offset $__range), 0)",
               "legendFormat": "ham",
               "instant": true
             }
@@ -204,7 +204,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(spamd_window_score_sum{window=\"$__range\",verdict=\"spam\"}) / clamp_min(sum(spamd_window_messages{window=\"$__range\",verdict=\"spam\"}), 1)",
+              "expr": "clamp_min(sum(spamd_score_sum) - sum(spamd_score_sum offset $__range), 0) / clamp_min(sum(spamd_messages_total{verdict=\"spam\"}) - sum(spamd_messages_total{verdict=\"spam\"} offset $__range), 1)",
               "instant": true
             }
           ],
@@ -247,7 +247,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(spamd_window_scantime_seconds{window=\"$__range\"}) / clamp_min(sum(spamd_window_messages{window=\"$__range\"}), 1)",
+              "expr": "clamp_min(sum(spamd_scantime_seconds_total) - sum(spamd_scantime_seconds_total offset $__range), 0) / clamp_min(sum(spamd_messages_total) - sum(spamd_messages_total offset $__range), 1)",
               "instant": true
             }
           ],
@@ -387,7 +387,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "topk(10, sum by (domain) (spamd_window_messages_by_domain{window=\"$__range\",verdict=\"spam\"}))",
+              "expr": "topk(10, clamp_min(sum by (domain) (spamd_messages_by_domain_total{verdict=\"spam\"}) - sum by (domain) (spamd_messages_by_domain_total{verdict=\"spam\"} offset $__range), 0))",
               "legendFormat": "{{domain}}",
               "instant": true
             }
@@ -447,7 +447,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "topk(10, sum by (sender) (spamd_window_messages_by_sender{window=\"$__range\",verdict=\"spam\"}))",
+              "expr": "topk(10, clamp_min(sum by (sender) (spamd_messages_by_sender_total{verdict=\"spam\"}) - sum by (sender) (spamd_messages_by_sender_total{verdict=\"spam\"} offset $__range), 0))",
               "legendFormat": "{{sender}}",
               "instant": true
             }

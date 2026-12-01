@@ -40,25 +40,27 @@ Metrics exposed:
   `spamd_window_messages_by_sender{window,verdict,sender,domain}`,
   `spamd_window_size_bytes{window,verdict}`, `spamd_window_scantime_seconds{window,verdict}`,
   `spamd_window_score_sum{window,verdict}` — recomputed from the raw logs on every poll
-  (windows: 1h, 6h, 24h, 7d, 30d; limited by container log rotation)
+  (windows: 1h, 6h, 24h, 7d, 30d; limited by container log rotation). Not used by the
+  dashboard anymore (it uses counter diffs over $__range); kept for ad-hoc queries.
 - health: `spamd_exporter_errors_total{op,pod}`, `spamd_exporter_last_run_timestamp_seconds`
 
-The share/top-N dashboard panels query the **windowed gauges** with `window="$__range"`,
-so every panel follows the dashboard time picker (there is no separate "Window" variable).
-The gauges only exist for the 1h/6h/24h/7d/30d quick ranges — Grafana renders `$__range`
-as exactly those labels — so for any other range the windowed panels show no data. The
-gauges are used instead of `increase()` on the counters because a first-time spammer only
-ever appears as a flat series at value 1, and `increase()` over a window that starts
-before the series exists returns 0 for such series — so increase()-based top-N panels
-silently hide one-off spammers. The gauges are also immune to exporter restarts (no state
-is kept; everything is recomputed from the logs). The trend panels (% over time, msg/min,
-bytes/s) use `rate()` on the cumulative counters, which handles counter resets correctly.
+The share/top-N dashboard panels use **counter diffs over the dashboard time range**,
+`sum(x) - sum(x offset $__range)`, so every panel follows the time picker for any range
+(there is no separate "Window" variable). An earlier revision matched the `window` label
+of the `spamd_window_*` gauges with `window="$__range"`, but Grafana renders a 24h range
+as `1d`, not `24h`, so those panels showed No Data. Aggregating before subtracting keeps
+one-off spammers visible: a first-time spammer only ever appears as a flat series at
+value 1, and `increase()` over a window that starts before the series exists returns 0
+for such series — so increase()-based top-N panels silently hide one-off spammers.
+`clamp_min(..., 0)` guards the diffs against counter resets on exporter restart. The
+trend panels (% over time, msg/min, bytes/s) use `rate()` on the cumulative counters,
+which handles counter resets correctly.
 
 The exporter polls the log API every 30s (`POLL_SECONDS`), once per window per spamd pod.
 
 ## Dashboard panels
 
-- Pie chart: spam vs ham share over the dashboard time range (windowed gauges, `window="$__range"`)
+- Pie chart: spam vs ham share over the dashboard time range (counter diff, `sum(x) - sum(x offset $__range)`)
 - Stats: spam %, message counts, avg spam score (required_score is 3.0), avg scan time
 - Time series: spam/ham % over time, messages/min by verdict, bytes/s scanned (rate on counters)
 - Bar gauges: top 10 spamming domains and top 10 spamming senders (Message-ID) over the dashboard time range

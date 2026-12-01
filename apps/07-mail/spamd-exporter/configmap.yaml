@@ -17,12 +17,13 @@ data:
     - cumulative counters (spamd_messages_total, ..._by_domain_total, ...)
       deduplicated by line hash, for rate()/trend panels;
     - windowed gauges (spamd_window_messages{window=...}, ...) recomputed
-      from the raw logs on every poll, for "top N / share over last $__range"
-      panels. Windowed gauges are used instead of increase() because a
+      from the raw logs on every poll. The dashboard's top-N/share panels use
+      counter diffs (sum(x) - sum(x offset $__range)) instead, because a
       first-time spammer only ever appears as a flat series at value 1,
       for which increase() over a window that starts before the series
       returns 0 -- i.e. increase()-based top-N panels silently hide
-      one-off spammers. The gauges are also immune to exporter restarts.
+      one-off spammers. The gauges are kept for ad-hoc queries and are
+      also immune to exporter restarts.
 
     spamd logs do not contain the envelope sender, only the Message-ID,
     so "sender" = full Message-ID and "domain" = its domain part.
@@ -45,8 +46,9 @@ data:
     POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "30"))
     # how far back the cumulative counters read (deduped by line hash)
     FETCH_SECONDS = int(os.environ.get("FETCH_SECONDS", "2678400"))  # 31d
-    # windows exposed as spamd_window_* gauges; the dashboard queries them with
-    # window="$__range", so these must match Grafana's quick time ranges
+    # windows exposed as spamd_window_* gauges; the dashboard uses counter diffs over
+    # $__range instead (Grafana renders 24h as "1d", which would not match window="24h"),
+    # these gauges are kept for ad-hoc queries
     WINDOWS = [("1h", 3600), ("6h", 21600), ("24h", 86400), ("7d", 604800), ("30d", 2592000)]
     HOST = os.environ.get("KUBERNETES_SERVICE_HOST", "kubernetes.default.svc")
     SVC_PORT = os.environ.get("KUBERNETES_SERVICE_PORT_HTTPS", "443")
