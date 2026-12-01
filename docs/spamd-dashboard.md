@@ -43,22 +43,25 @@ Metrics exposed:
   (windows: 1h, 6h, 24h, 7d, 30d; limited by container log rotation)
 - health: `spamd_exporter_errors_total{op,pod}`, `spamd_exporter_last_run_timestamp_seconds`
 
-The share/top-N dashboard panels query the **windowed gauges**, not `increase()` on the
-counters: a first-time spammer only ever appears as a flat series at value 1, and
-`increase()` over a window that starts before the series exists returns 0 for such
-series — so increase()-based top-N panels silently hide one-off spammers. The gauges
-are also immune to exporter restarts (no state is kept; everything is recomputed from
-the logs). The trend panels (% over time, msg/min, bytes/s) use `rate()` on the counters,
-which handles counter resets correctly.
+The share/top-N dashboard panels query the **windowed gauges** with `window="$__range"`,
+so every panel follows the dashboard time picker (there is no separate "Window" variable).
+The gauges only exist for the 1h/6h/24h/7d/30d quick ranges — Grafana renders `$__range`
+as exactly those labels — so for any other range the windowed panels show no data. The
+gauges are used instead of `increase()` on the counters because a first-time spammer only
+ever appears as a flat series at value 1, and `increase()` over a window that starts
+before the series exists returns 0 for such series — so increase()-based top-N panels
+silently hide one-off spammers. The gauges are also immune to exporter restarts (no state
+is kept; everything is recomputed from the logs). The trend panels (% over time, msg/min,
+bytes/s) use `rate()` on the cumulative counters, which handles counter resets correctly.
 
 The exporter polls the log API every 30s (`POLL_SECONDS`), once per window per spamd pod.
 
 ## Dashboard panels
 
-- Pie chart: spam vs ham share over `$window` (1h/6h/24h/7d/30d variable, windowed gauges)
+- Pie chart: spam vs ham share over the dashboard time range (windowed gauges, `window="$__range"`)
 - Stats: spam %, message counts, avg spam score (required_score is 3.0), avg scan time
 - Time series: spam/ham % over time, messages/min by verdict, bytes/s scanned (rate on counters)
-- Bar gauges: top 10 spamming domains and top 10 spamming senders (Message-ID) over `$window`
+- Bar gauges: top 10 spamming domains and top 10 spamming senders (Message-ID) over the dashboard time range
 - Stat: exporter health (result lines parsed, poll age)
 
 ## Operating notes

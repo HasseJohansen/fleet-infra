@@ -13,7 +13,7 @@ data:
     {
       "uid": "spamd-overview",
       "title": "spamd — Spam vs Ham",
-      "description": "spamd (SpamAssassin) scan results, parsed from spamd pod logs by spamd-exporter (mail namespace). spamd logs only the Message-ID, not the envelope sender: 'sender' = full Message-ID, 'domain' = its domain part. Share/top-N panels use windowed gauges (spamd_window_*) recomputed from the logs, so one-off spammers show up immediately; trend panels use rate() on the cumulative counters.",
+      "description": "spamd (SpamAssassin) scan results, parsed from spamd pod logs by spamd-exporter (mail namespace). spamd logs only the Message-ID, not the envelope sender: 'sender' = full Message-ID, 'domain' = its domain part. Share/top-N panels use windowed gauges (spamd_window_*) recomputed from the logs, so one-off spammers show up immediately; trend panels use rate() on the cumulative counters. All panels follow the dashboard time picker via $__range; the windowed panels have data for the 1h/6h/24h/7d/30d quick ranges.",
       "tags": [
         "mail",
         "spam",
@@ -24,60 +24,16 @@ data:
       "graphTooltip": 1,
       "refresh": "1m",
       "schemaVersion": 39,
-      "version": 2,
+      "version": 3,
       "time": {
         "from": "now-24h",
         "to": "now"
-      },
-      "templating": {
-        "list": [
-          {
-            "name": "window",
-            "type": "custom",
-            "label": "Window",
-            "hide": 0,
-            "refresh": 1,
-            "query": "1h,6h,24h,7d,30d",
-            "current": {
-              "selected": true,
-              "text": "24h",
-              "value": "24h"
-            },
-            "options": [
-              {
-                "text": "1h",
-                "value": "1h",
-                "selected": false
-              },
-              {
-                "text": "6h",
-                "value": "6h",
-                "selected": false
-              },
-              {
-                "text": "24h",
-                "value": "24h",
-                "selected": true
-              },
-              {
-                "text": "7d",
-                "value": "7d",
-                "selected": false
-              },
-              {
-                "text": "30d",
-                "value": "30d",
-                "selected": false
-              }
-            ]
-          }
-        ]
       },
       "panels": [
         {
           "id": 1,
           "type": "piechart",
-          "title": "Spam vs ham share (last $window)",
+          "title": "Spam vs ham share (last $__range)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -91,7 +47,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (verdict) (spamd_window_messages{window=\"$window\"})",
+              "expr": "sum by (verdict) (spamd_window_messages{window=\"$__range\"})",
               "legendFormat": "{{verdict}}",
               "instant": true
             }
@@ -124,7 +80,7 @@ data:
         {
           "id": 2,
           "type": "stat",
-          "title": "Spam % (last $window)",
+          "title": "Spam % (last $__range)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -138,7 +94,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "100 * sum(spamd_window_messages{window=\"$window\",verdict=\"spam\"}) / clamp_min(sum(spamd_window_messages{window=\"$window\"}), 1)",
+              "expr": "100 * sum(spamd_window_messages{window=\"$__range\",verdict=\"spam\"}) / clamp_min(sum(spamd_window_messages{window=\"$__range\"}), 1)",
               "instant": true
             }
           ],
@@ -184,7 +140,7 @@ data:
         {
           "id": 3,
           "type": "stat",
-          "title": "Messages (last $window)",
+          "title": "Messages (last $__range)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -198,13 +154,13 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(spamd_window_messages{window=\"$window\",verdict=\"spam\"})",
+              "expr": "sum(spamd_window_messages{window=\"$__range\",verdict=\"spam\"})",
               "legendFormat": "spam",
               "instant": true
             },
             {
               "refId": "B",
-              "expr": "sum(spamd_window_messages{window=\"$window\",verdict=\"ham\"})",
+              "expr": "sum(spamd_window_messages{window=\"$__range\",verdict=\"ham\"})",
               "legendFormat": "ham",
               "instant": true
             }
@@ -233,7 +189,7 @@ data:
         {
           "id": 4,
           "type": "stat",
-          "title": "Avg spam score (last $window)",
+          "title": "Avg spam score (last $__range)",
           "description": "SpamAssassin score of identified spam; required_score is 3.0 (see spamd local.cf).",
           "datasource": {
             "type": "prometheus",
@@ -248,7 +204,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(spamd_window_score_sum{window=\"$window\",verdict=\"spam\"}) / clamp_min(sum(spamd_window_messages{window=\"$window\",verdict=\"spam\"}), 1)",
+              "expr": "sum(spamd_window_score_sum{window=\"$__range\",verdict=\"spam\"}) / clamp_min(sum(spamd_window_messages{window=\"$__range\",verdict=\"spam\"}), 1)",
               "instant": true
             }
           ],
@@ -277,7 +233,7 @@ data:
         {
           "id": 5,
           "type": "stat",
-          "title": "Avg scan time (last $window)",
+          "title": "Avg scan time (last $__range)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -291,7 +247,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(spamd_window_scantime_seconds{window=\"$window\"}) / clamp_min(sum(spamd_window_messages{window=\"$window\"}), 1)",
+              "expr": "sum(spamd_window_scantime_seconds{window=\"$__range\"}) / clamp_min(sum(spamd_window_messages{window=\"$__range\"}), 1)",
               "instant": true
             }
           ],
@@ -416,7 +372,7 @@ data:
         {
           "id": 8,
           "type": "bargauge",
-          "title": "Top 10 spamming domains (last $window)",
+          "title": "Top 10 spamming domains (last $__range)",
           "description": "Domain part of the spam Message-ID (spamd does not log envelope sender or From header).",
           "datasource": {
             "type": "prometheus",
@@ -431,7 +387,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "topk(10, sum by (domain) (spamd_window_messages_by_domain{window=\"$window\",verdict=\"spam\"}))",
+              "expr": "topk(10, sum by (domain) (spamd_window_messages_by_domain{window=\"$__range\",verdict=\"spam\"}))",
               "legendFormat": "{{domain}}",
               "instant": true
             }
@@ -476,7 +432,7 @@ data:
         {
           "id": 9,
           "type": "bargauge",
-          "title": "Top 10 spamming senders — Message-ID (last $window)",
+          "title": "Top 10 spamming senders — Message-ID (last $__range)",
           "description": "Full Message-ID of spam. Spammers usually rotate the local part, so the domain panel above is usually the more useful view.",
           "datasource": {
             "type": "prometheus",
@@ -491,7 +447,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "topk(10, sum by (sender) (spamd_window_messages_by_sender{window=\"$window\",verdict=\"spam\"}))",
+              "expr": "topk(10, sum by (sender) (spamd_window_messages_by_sender{window=\"$__range\",verdict=\"spam\"}))",
               "legendFormat": "{{sender}}",
               "instant": true
             }
@@ -581,7 +537,7 @@ data:
         {
           "id": 11,
           "type": "stat",
-          "title": "spamd-exporter health (last $window)",
+          "title": "spamd-exporter health (last $__range)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -595,7 +551,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(increase(spamd_result_lines_total[$window]))",
+              "expr": "sum(increase(spamd_result_lines_total[$__range]))",
               "legendFormat": "result lines parsed",
               "instant": true
             },
