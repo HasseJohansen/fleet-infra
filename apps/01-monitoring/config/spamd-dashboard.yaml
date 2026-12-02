@@ -4,6 +4,9 @@
 # (additionalDataSources) and points at the loki HelmRelease in this namespace.
 # Logs get there via the alloy DaemonSet (apps/01-monitoring/app/alloy-helmrelease.yaml),
 # which tails /var/log/pods of every pod and pushes to Loki.
+# NOTE: loki targets need an explicit "queryType" ("instant"/"range"); without it the
+# loki plugin runs instant targets as range queries and drops legendFormat,
+# which renders as unnamed multi-point series ("Value A", graph-like bargauges).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -15,7 +18,7 @@ data:
   spamd.json: |
     {
       "uid": "spamd-overview",
-      "title": "spamd — Spam vs Ham",
+      "title": "spamd \u2014 Spam vs Ham",
       "description": "spamd (SpamAssassin) scan results, queried live from pod logs in Loki (collected by Grafana Alloy). spamd logs one 'spamd: result:' line per scanned message; verdict char Y = spam, N/. = ham. spamd logs only the Message-ID, not the envelope sender: 'sender' = full Message-ID, 'domain' = its domain part. All panels follow the dashboard time picker: range panels use count_over_time/sum_over_time over [$__range], trend panels over [$__interval].",
       "tags": [
         "mail",
@@ -53,13 +56,15 @@ data:
               "refId": "A",
               "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range]))",
               "legendFormat": "spam",
-              "instant": true
+              "instant": true,
+              "queryType": "instant"
             },
             {
               "refId": "B",
               "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" != \"result: Y\" [$__range]))",
               "legendFormat": "ham",
-              "instant": true
+              "instant": true,
+              "queryType": "instant"
             }
           ],
           "fieldConfig": {
@@ -105,7 +110,8 @@ data:
             {
               "refId": "A",
               "expr": "100 * sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" [$__range]))",
-              "instant": true
+              "instant": true,
+              "queryType": "instant"
             }
           ],
           "fieldConfig": {
@@ -166,13 +172,15 @@ data:
               "refId": "A",
               "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range]))",
               "legendFormat": "spam",
-              "instant": true
+              "instant": true,
+              "queryType": "instant"
             },
             {
               "refId": "B",
               "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" != \"result: Y\" [$__range]))",
               "legendFormat": "ham",
-              "instant": true
+              "instant": true,
+              "queryType": "instant"
             }
           ],
           "fieldConfig": {
@@ -215,7 +223,8 @@ data:
             {
               "refId": "A",
               "expr": "sum(sum_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" | regexp \"spamd: result: Y +(?P<score>-?[0-9]+)\" | unwrap score [$__range])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range]))",
-              "instant": true
+              "instant": true,
+              "queryType": "instant"
             }
           ],
           "fieldConfig": {
@@ -258,7 +267,8 @@ data:
             {
               "refId": "A",
               "expr": "sum(sum_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" | regexp \"scantime=(?P<scantime>[0-9.]+)\" | unwrap scantime [$__range])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" [$__range]))",
-              "instant": true
+              "instant": true,
+              "queryType": "instant"
             }
           ],
           "fieldConfig": {
@@ -301,12 +311,14 @@ data:
             {
               "refId": "A",
               "expr": "100 * sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__interval])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" [$__interval]))",
-              "legendFormat": "spam %"
+              "legendFormat": "spam %",
+              "queryType": "range"
             },
             {
               "refId": "B",
               "expr": "100 * sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" != \"result: Y\" [$__interval])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" [$__interval]))",
-              "legendFormat": "ham %"
+              "legendFormat": "ham %",
+              "queryType": "range"
             }
           ],
           "fieldConfig": {
@@ -352,7 +364,8 @@ data:
             {
               "refId": "A",
               "expr": "sum by (verdict) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" | regexp \"spamd: result: (?P<verdict>[YN.])\" [$__interval]) * 60000 / $__interval_ms)",
-              "legendFormat": "{{verdict}}"
+              "legendFormat": "{{verdict}}",
+              "queryType": "range"
             }
           ],
           "fieldConfig": {
@@ -399,7 +412,8 @@ data:
               "refId": "A",
               "expr": "topk(10, sum by (domain) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" | regexp \"mid=<[^@]*@(?P<domain>[^>]*)>\" [$__range])))",
               "legendFormat": "{{domain}}",
-              "instant": true
+              "instant": true,
+              "queryType": "instant"
             }
           ],
           "fieldConfig": {
@@ -442,7 +456,7 @@ data:
         {
           "id": 9,
           "type": "bargauge",
-          "title": "Top 10 spamming senders — Message-ID (last $__range)",
+          "title": "Top 10 spamming senders \u2014 Message-ID (last $__range)",
           "description": "Full Message-ID of spam. Spammers usually rotate the local part, so the domain panel above is usually the more useful view.",
           "datasource": {
             "type": "loki",
@@ -459,7 +473,8 @@ data:
               "refId": "A",
               "expr": "topk(10, sum by (sender) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" | regexp \"mid=<(?P<sender>[^>]*)>\" [$__range])))",
               "legendFormat": "{{sender}}",
-              "instant": true
+              "instant": true,
+              "queryType": "instant"
             }
           ],
           "fieldConfig": {
@@ -517,7 +532,8 @@ data:
             {
               "refId": "A",
               "expr": "sum by (verdict) (sum_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" | regexp \"spamd: result: (?P<verdict>[YN.])\" | regexp \"size=(?P<size>[0-9]+)\" | unwrap size [$__interval]) * 1000 / $__interval_ms)",
-              "legendFormat": "{{verdict}}"
+              "legendFormat": "{{verdict}}",
+              "queryType": "range"
             }
           ],
           "fieldConfig": {

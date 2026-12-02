@@ -75,7 +75,8 @@ data:
             {
               "refId": "A",
               "expr": "sum by (namespace) (count_over_time({namespace=~\"$namespace\"} [$__interval]))",
-              "legendFormat": "{{namespace}}"
+              "legendFormat": "{{namespace}}",
+              "queryType": "range"
             }
           ],
           "fieldConfig": {

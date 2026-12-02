@@ -1,0 +1,1 @@
+{"from": "1796134772000", "to": "1796221172000", "queries": [{"refId": "A", "datasource": {"uid": "loki"}, "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [24h]))", "legendFormat": "spam", "queryType": "instant", "instant": true, "maxLines": 1000}]}
