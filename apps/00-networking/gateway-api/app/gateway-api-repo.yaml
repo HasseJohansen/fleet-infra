@@ -8,4 +8,8 @@ spec:
   interval: 1h
   url: https://github.com/kubernetes-sigs/gateway-api
   ref:
-    tag: v1.5.1  # Use the latest stable tag (check [releases](https://github.com/kubernetes-sigs/gateway-api/releases) for the latest)
+    # Must be >= v1.6.0: the istio gateway chart installs the v1.6.x CRD bundle, whose
+    # safe-upgrades ValidatingAdmissionPolicy prohibits installing CRD bundles < v1.6.0
+    # (regex v1.[0-5].\d+), so an older pin here fails admission and blocks istio--config.
+    # Keep in sync with the bundle version istio's gateway chart ships (currently v1.6.3).
+    tag: v1.6.3
