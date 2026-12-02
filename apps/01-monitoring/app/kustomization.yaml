@@ -3,8 +3,11 @@ kind: Kustomization
 resources:
   - ns.yaml
   - helmrepo.yaml
+  - helmrepo-grafana.yaml
   - monitoring.yaml
   - helmrelease.yaml
+  - loki-helmrelease.yaml
+  - alloy-helmrelease.yaml
   - pushover-creds.yaml
   - alertmanager-config.yaml
 
@@ -13,5 +16,13 @@ configMapGenerator:
   namespace: monitoring
   files:
   - values.yaml=my-values.yaml
+- name: loki-values
+  namespace: monitoring
+  files:
+  - values.yaml=loki-values.yaml
+- name: alloy-values
+  namespace: monitoring
+  files:
+  - values.yaml=alloy-values.yaml
 configurations:
   - kustomizeconfig.yaml

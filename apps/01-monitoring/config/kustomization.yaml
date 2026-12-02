@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - longhorn-monitor.yaml
   - spamd-dashboard.yaml
+  - logs-dashboard.yaml

@@ -1,0 +1,22 @@
+---
+# Grafana Alloy as a DaemonSet: tails every pod's container logs from
+# /var/log/pods on each node and pushes them to Loki (http://loki:3100).
+# This replaces per-app log exporters (e.g. the old spamd-exporter).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: alloy
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      chart: alloy
+      version: "1.16.0"
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: HelmRepository
+        name: grafana-repo
+  interval: 15m0s
+  valuesFrom:
+    - kind: ConfigMap
+      name: alloy-values

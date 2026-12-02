@@ -12,6 +12,17 @@ grafana:
     server:
       domain: grafana.k8s.musikcheck.dk
       root_url: "%(protocol)s://%(domain)s"
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc.cluster.local:3100
+      isDefault: false
+      jsonData:
+        maxLines: 1000
+        # keep large range queries (e.g. count_over_time over $__range) fast
+        queryTimeout: 5m
   dashboardProviders:
     dashboardproviders.yaml:
      apiVersion: 1

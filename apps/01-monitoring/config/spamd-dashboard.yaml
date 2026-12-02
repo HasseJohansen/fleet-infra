@@ -1,6 +1,9 @@
 # Provisioned into Grafana by the grafana-sc-dashboard sidecar (label grafana_dashboard="1",
 # RESOURCE=both, NAMESPACE=ALL -> /tmp/dashboards, file provider sidecarProvider).
-# Datasource uid "prometheus" is the kube-prometheus-stack Prometheus.
+# Datasource uid "loki" is provisioned in apps/01-monitoring/app/my-values.yaml
+# (additionalDataSources) and points at the loki HelmRelease in this namespace.
+# Logs get there via the alloy DaemonSet (apps/01-monitoring/app/alloy-helmrelease.yaml),
+# which tails /var/log/pods of every pod and pushes to Loki.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -13,18 +16,19 @@ data:
     {
       "uid": "spamd-overview",
       "title": "spamd — Spam vs Ham",
-      "description": "spamd (SpamAssassin) scan results, parsed from spamd pod logs by spamd-exporter (mail namespace). spamd logs only the Message-ID, not the envelope sender: 'sender' = full Message-ID, 'domain' = its domain part. Share/top-N panels use counter diffs over the dashboard time range (sum(x) - sum(x offset $__range)), so one-off spammers show up immediately and every range works; trend panels use rate() on the cumulative counters. All panels follow the dashboard time picker.",
+      "description": "spamd (SpamAssassin) scan results, queried live from pod logs in Loki (collected by Grafana Alloy). spamd logs one 'spamd: result:' line per scanned message; verdict char Y = spam, N/. = ham. spamd logs only the Message-ID, not the envelope sender: 'sender' = full Message-ID, 'domain' = its domain part. All panels follow the dashboard time picker: range panels use count_over_time/sum_over_time over [$__range], trend panels over [$__interval].",
       "tags": [
         "mail",
         "spam",
-        "spamd"
+        "spamd",
+        "logs"
       ],
       "timezone": "browser",
       "editable": true,
       "graphTooltip": 1,
       "refresh": "1m",
       "schemaVersion": 39,
-      "version": 4,
+      "version": 5,
       "time": {
         "from": "now-24h",
         "to": "now"
@@ -35,8 +39,8 @@ data:
           "type": "piechart",
           "title": "Spam vs ham share (last $__range)",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -47,8 +51,14 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "clamp_min(sum by (verdict) (spamd_messages_total) - sum by (verdict) (spamd_messages_total offset $__range), 0)",
-              "legendFormat": "{{verdict}}",
+              "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range]))",
+              "legendFormat": "spam",
+              "instant": true
+            },
+            {
+              "refId": "B",
+              "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" != \"result: Y\" [$__range]))",
+              "legendFormat": "ham",
               "instant": true
             }
           ],
@@ -82,8 +92,8 @@ data:
           "type": "stat",
           "title": "Spam % (last $__range)",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -94,7 +104,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "100 * clamp_min(sum(spamd_messages_total{verdict=\"spam\"}) - sum(spamd_messages_total{verdict=\"spam\"} offset $__range), 0) / clamp_min(sum(spamd_messages_total) - sum(spamd_messages_total offset $__range), 1)",
+              "expr": "100 * sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" [$__range]))",
               "instant": true
             }
           ],
@@ -142,8 +152,8 @@ data:
           "type": "stat",
           "title": "Messages (last $__range)",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -154,13 +164,13 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "clamp_min(sum(spamd_messages_total{verdict=\"spam\"}) - sum(spamd_messages_total{verdict=\"spam\"} offset $__range), 0)",
+              "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range]))",
               "legendFormat": "spam",
               "instant": true
             },
             {
               "refId": "B",
-              "expr": "clamp_min(sum(spamd_messages_total{verdict=\"ham\"}) - sum(spamd_messages_total{verdict=\"ham\"} offset $__range), 0)",
+              "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" != \"result: Y\" [$__range]))",
               "legendFormat": "ham",
               "instant": true
             }
@@ -192,8 +202,8 @@ data:
           "title": "Avg spam score (last $__range)",
           "description": "SpamAssassin score of identified spam; required_score is 3.0 (see spamd local.cf).",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -204,7 +214,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "clamp_min(sum(spamd_score_sum) - sum(spamd_score_sum offset $__range), 0) / clamp_min(sum(spamd_messages_total{verdict=\"spam\"}) - sum(spamd_messages_total{verdict=\"spam\"} offset $__range), 1)",
+              "expr": "sum(sum_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" | regexp \"spamd: result: Y +(?P<score>-?[0-9]+)\" | unwrap score [$__range])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range]))",
               "instant": true
             }
           ],
@@ -235,8 +245,8 @@ data:
           "type": "stat",
           "title": "Avg scan time (last $__range)",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -247,7 +257,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "clamp_min(sum(spamd_scantime_seconds_total) - sum(spamd_scantime_seconds_total offset $__range), 0) / clamp_min(sum(spamd_messages_total) - sum(spamd_messages_total offset $__range), 1)",
+              "expr": "sum(sum_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" | regexp \"scantime=(?P<scantime>[0-9.]+)\" | unwrap scantime [$__range])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" [$__range]))",
               "instant": true
             }
           ],
@@ -278,8 +288,8 @@ data:
           "type": "timeseries",
           "title": "Spam vs ham % over time",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -290,12 +300,12 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "100 * sum(rate(spamd_messages_total{verdict=\"spam\"}[$__rate_interval])) / clamp_min(sum(rate(spamd_messages_total[$__rate_interval])), 0.0001)",
+              "expr": "100 * sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__interval])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" [$__interval]))",
               "legendFormat": "spam %"
             },
             {
               "refId": "B",
-              "expr": "100 * sum(rate(spamd_messages_total{verdict=\"ham\"}[$__rate_interval])) / clamp_min(sum(rate(spamd_messages_total[$__rate_interval])), 0.0001)",
+              "expr": "100 * sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" != \"result: Y\" [$__interval])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" [$__interval]))",
               "legendFormat": "ham %"
             }
           ],
@@ -329,8 +339,8 @@ data:
           "type": "timeseries",
           "title": "Messages per minute by verdict",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -341,7 +351,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (verdict) (rate(spamd_messages_total[$__rate_interval])) * 60",
+              "expr": "sum by (verdict) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" | regexp \"spamd: result: (?P<verdict>[YN.])\" [$__interval]) * 60000 / $__interval_ms)",
               "legendFormat": "{{verdict}}"
             }
           ],
@@ -375,8 +385,8 @@ data:
           "title": "Top 10 spamming domains (last $__range)",
           "description": "Domain part of the spam Message-ID (spamd does not log envelope sender or From header).",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -387,7 +397,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "topk(10, clamp_min(sum by (domain) (spamd_messages_by_domain_total{verdict=\"spam\"}) - sum by (domain) (spamd_messages_by_domain_total{verdict=\"spam\"} offset $__range), 0))",
+              "expr": "topk(10, sum by (domain) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" | regexp \"mid=<[^@]*@(?P<domain>[^>]*)>\" [$__range])))",
               "legendFormat": "{{domain}}",
               "instant": true
             }
@@ -435,8 +445,8 @@ data:
           "title": "Top 10 spamming senders — Message-ID (last $__range)",
           "description": "Full Message-ID of spam. Spammers usually rotate the local part, so the domain panel above is usually the more useful view.",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -447,7 +457,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "topk(10, clamp_min(sum by (sender) (spamd_messages_by_sender_total{verdict=\"spam\"}) - sum by (sender) (spamd_messages_by_sender_total{verdict=\"spam\"} offset $__range), 0))",
+              "expr": "topk(10, sum by (sender) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" | regexp \"mid=<(?P<sender>[^>]*)>\" [$__range])))",
               "legendFormat": "{{sender}}",
               "instant": true
             }
@@ -494,8 +504,8 @@ data:
           "type": "timeseries",
           "title": "Bytes scanned per second by verdict",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -506,7 +516,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (verdict) (rate(spamd_message_size_bytes_total[$__rate_interval]))",
+              "expr": "sum by (verdict) (sum_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" | regexp \"spamd: result: (?P<verdict>[YN.])\" | regexp \"size=(?P<size>[0-9]+)\" | unwrap size [$__interval]) * 1000 / $__interval_ms)",
               "legendFormat": "{{verdict}}"
             }
           ],
@@ -536,11 +546,12 @@ data:
         },
         {
           "id": 11,
-          "type": "stat",
-          "title": "spamd-exporter health (last $__range)",
+          "type": "logs",
+          "title": "Recent spam (spamd result lines in Loki)",
+          "description": "Raw log stream from the spamd pods, as shipped by Alloy.",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
           "gridPos": {
             "h": 8,
@@ -551,50 +562,17 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(increase(spamd_result_lines_total[$__range]))",
-              "legendFormat": "result lines parsed",
-              "instant": true
-            },
-            {
-              "refId": "B",
-              "expr": "time() - spamd_exporter_last_run_timestamp_seconds",
-              "legendFormat": "poll age",
-              "instant": true
+              "expr": "{namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\""
             }
           ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "decimals": 0
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "poll age"
-                },
-                "properties": [
-                  {
-                    "id": "unit",
-                    "value": "s"
-                  }
-                ]
-              }
-            ]
-          },
           "options": {
-            "reduceOptions": {
-              "values": false,
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": ""
-            },
-            "orientation": "auto",
-            "textMode": "value_and_name",
-            "colorMode": "value",
-            "graphMode": "none",
-            "justifyMode": "auto"
+            "showTime": true,
+            "showLabels": true,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "sortOrder": "Descending"
           }
         }
       ]

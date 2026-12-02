@@ -1,0 +1,22 @@
+---
+# Loki in SingleBinary mode (small cluster, filesystem storage on longhorn).
+# Receives logs from the alloy DaemonSet (see alloy-helmrelease.yaml) and serves
+# them to Grafana via the provisioned "loki" datasource (my-values.yaml).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: loki
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      chart: loki
+      version: "7.7.0"
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: HelmRepository
+        name: grafana-repo
+  interval: 15m0s
+  valuesFrom:
+    - kind: ConfigMap
+      name: loki-values
