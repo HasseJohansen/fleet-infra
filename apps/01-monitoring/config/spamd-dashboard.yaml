@@ -410,7 +410,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "topk(10, sum by (domain) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" | regexp \"mid=<[^@]*@(?P<domain>[^>]+)>\" [$__range])))",
+              "expr": "topk(10, sum by (domain) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" |~ \"mid=<[^@]*@\" | regexp \"mid=<[^@]*@(?P<domain>[^>]+)>\" [$__range])))",
               "legendFormat": "{{domain}}",
               "instant": true,
               "queryType": "instant"
@@ -471,7 +471,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "topk(10, sum by (sender) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" | regexp \"mid=<(?P<sender>[^>]*)>\" [$__range])))",
+              "expr": "topk(10, sum by (sender) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" |~ \"mid=<\" | regexp \"mid=<(?P<sender>[^>]*)>\" [$__range])))",
               "legendFormat": "{{sender}}",
               "instant": true,
               "queryType": "instant"
