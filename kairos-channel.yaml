@@ -10,4 +10,4 @@
 # 10.43.0.10 (cluster DNS), which loops CoreDNS and breaks all node/cluster DNS.
 # The pin lives in kairos-config clusters/minis/cloud-config.yaml (write_files +
 # stages.boot + after-upgrade-chroot).
-kairosRelease: v4.7.0
+kairosRelease: v4.8.0
