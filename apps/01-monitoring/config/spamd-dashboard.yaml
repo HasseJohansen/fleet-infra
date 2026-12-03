@@ -4,9 +4,10 @@
 # (additionalDataSources) and points at the loki HelmRelease in this namespace.
 # Logs get there via the alloy DaemonSet (apps/01-monitoring/app/alloy-helmrelease.yaml),
 # which tails /var/log/pods of every pod and pushes to Loki.
-# NOTE: loki targets need an explicit "queryType" ("instant"/"range"); without it the
-# loki plugin runs instant targets as range queries and drops legendFormat,
-# which renders as unnamed multi-point series ("Value A", graph-like bargauges).
+# NOTE: all metric targets use "queryType": "range" (no instant flag). In Grafana 13
+# with the loki plugin, instant multi-series results collapse into a single unnamed
+# bar in bargauge panels and drop legend names; range queries + lastNotNull render
+# one named bar/series per label as expected. Logs panels keep no queryType.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -56,15 +57,13 @@ data:
               "refId": "A",
               "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range]))",
               "legendFormat": "spam",
-              "instant": true,
-              "queryType": "instant"
+              "queryType": "range"
             },
             {
               "refId": "B",
               "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" != \"result: Y\" [$__range]))",
               "legendFormat": "ham",
-              "instant": true,
-              "queryType": "instant"
+              "queryType": "range"
             }
           ],
           "fieldConfig": {
@@ -110,8 +109,7 @@ data:
             {
               "refId": "A",
               "expr": "100 * sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" [$__range]))",
-              "instant": true,
-              "queryType": "instant"
+              "queryType": "range"
             }
           ],
           "fieldConfig": {
@@ -172,15 +170,13 @@ data:
               "refId": "A",
               "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range]))",
               "legendFormat": "spam",
-              "instant": true,
-              "queryType": "instant"
+              "queryType": "range"
             },
             {
               "refId": "B",
               "expr": "sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" != \"result: Y\" [$__range]))",
               "legendFormat": "ham",
-              "instant": true,
-              "queryType": "instant"
+              "queryType": "range"
             }
           ],
           "fieldConfig": {
@@ -223,8 +219,7 @@ data:
             {
               "refId": "A",
               "expr": "sum(sum_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" | regexp \"spamd: result: Y +(?P<score>-?[0-9]+)\" | unwrap score [$__range])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" [$__range]))",
-              "instant": true,
-              "queryType": "instant"
+              "queryType": "range"
             }
           ],
           "fieldConfig": {
@@ -267,8 +262,7 @@ data:
             {
               "refId": "A",
               "expr": "sum(sum_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" | regexp \"scantime=(?P<scantime>[0-9.]+)\" | unwrap scantime [$__range])) / sum(count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result:\" [$__range]))",
-              "instant": true,
-              "queryType": "instant"
+              "queryType": "range"
             }
           ],
           "fieldConfig": {
@@ -412,8 +406,7 @@ data:
               "refId": "A",
               "expr": "topk(10, sum by (domain) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" |~ \"mid=<[^@]*@\" | regexp \"mid=<[^@]*@(?P<domain>[^>]+)>\" [$__range])))",
               "legendFormat": "{{domain}}",
-              "instant": true,
-              "queryType": "instant"
+              "queryType": "range"
             }
           ],
           "fieldConfig": {
@@ -473,8 +466,7 @@ data:
               "refId": "A",
               "expr": "topk(10, sum by (sender) (count_over_time({namespace=\"mail\", app=\"spamd\"} |= \"spamd: result: Y\" |~ \"mid=<\" | regexp \"mid=<(?P<sender>[^>]*)>\" [$__range])))",
               "legendFormat": "{{sender}}",
-              "instant": true,
-              "queryType": "instant"
+              "queryType": "range"
             }
           ],
           "fieldConfig": {
