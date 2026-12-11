@@ -1,0 +1,24 @@
+---
+# Watches upstream Tailscale releases on GHCR. The resolved tag is written into
+# the tailscale sidecar image in apps/03-media/roon/helmrelease.yaml via the
+# {"$imagepolicy": "flux-system:tailscale:tag"} setter marker there.
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: tailscale
+  namespace: flux-system
+spec:
+  image: ghcr.io/tailscale/tailscale
+  interval: 30m0s
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: tailscale
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: tailscale
+  policy:
+    semver:
+      range: ">=1.0.0"

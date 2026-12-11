@@ -8,4 +8,5 @@ resources:
   - registries/roon.yaml
   - registries/roon-policy.yaml
   - registries/spamassassin.yaml
+  - registries/tailscale.yaml
   - registries/spamassassin-upstream.yaml
