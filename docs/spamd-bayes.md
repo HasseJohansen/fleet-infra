@@ -5,10 +5,20 @@ RWX PVC `spamd-bayes`, pinned via `bayes_path /var/lib/spamassassin/bayes` in
 `local.cf` (`lock_method nfssafe` because the volume is NFS/Longhorn).
 
 - Weekly `spamd-sa-update` CronJob runs `sa-update && sa-compile` on the PVC and then
-  deletes the spamd pods so they pick up new rules. The restart container uses
-  `bitnami/kubectl:latest` — Bitnami no longer publishes `1.x` version tags for this
-  image (only `latest` + digest tags), so the previous `bitnami/kubectl:1.37` tag was
-  permanently ImagePullBackOff and rule updates never ran.
+  does `kubectl rollout restart deployment/spamd` (honors maxSurge=1/maxUnavailable=0
+  and the PDB, and the terminating pods drain via their preStop hook) so the pods pick
+  up new rules without resetting in-flight exim spamd connections. Do not "optimize"
+  this back to `kubectl delete pods` (bypasses the PDB, kills all pods at once) or to
+  `spamd --reload`/SIGHUP (SA 4.0.2 closes the listen socket ~2s and kills children
+  mid-scan) — both make exim log "cannot parse spamd output" / "Connection reset by
+  peer" in paniclog. The restart container uses `bitnami/kubectl:latest` — Bitnami no
+  longer publishes `1.x` version tags for this image (only `latest` + digest tags), so
+  the previous `bitnami/kubectl:1.37` tag was permanently ImagePullBackOff and rule
+  updates never ran.
+- The spamd Service is `type: LoadBalancer` with `externalTrafficPolicy: Local`:
+  MetalLB only announces 192.168.8.20 from nodes with a ready local spamd pod, so
+  traffic from the Hetzner exim host is never DNAT'd to a terminating pod on a node
+  that is rebooting (kairos upgrades) or rolling.
 - Daily `spamd-bayes-backup` CronJob does `sa-learn --backup` and scp's the dump to
   `mail2.musikcheck.dk:/tmp/root-bayes.txt` (one-way: cluster -> Hetzner host).
 

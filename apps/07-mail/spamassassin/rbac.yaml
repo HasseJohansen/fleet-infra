@@ -6,27 +6,29 @@ metadata:
 imagePullSecrets:
   - name: harbor-pull
 ---
+# Grants the spamd-sa-update CronJob's restart-spamd container permission to do
+# `kubectl rollout restart deployment/spamd` (+ `rollout status`, which watches the
+# deployment) after sa-update. Replaces the old pods delete/list grant: deleting pods
+# directly bypassed the PDB and reset all in-flight exim spamd connections.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: spamd-pod-delete
+  name: spamd-rollout-restart
   namespace: mail
 rules:
-  - apiGroups: [""]
-    resources: ["pods"]
-    verbs: ["delete", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "patch"]
 ---
-# Without this binding the spamd-sa-update CronJob's restart-spamd container fails with
-# "pods is forbidden" when it does `kubectl delete pods -l app=spamd` after sa-update.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: spamd-pod-delete
+  name: spamd-rollout-restart
   namespace: mail
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: spamd-pod-delete
+  name: spamd-rollout-restart
 subjects:
   - kind: ServiceAccount
     name: spamd-sa-update

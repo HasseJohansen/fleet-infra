@@ -6,6 +6,13 @@ metadata:
 spec:
   type: LoadBalancer
   loadBalancerIP: 192.168.8.20
+  # Local: MetalLB only announces 192.168.8.20 from nodes with a ready local spamd
+  # pod and kube-proxy only forwards the nodePort to local pods. With the default
+  # Cluster policy, traffic from the Hetzner exim host could be DNAT'd cross-node to
+  # a terminating pod (sa-update rollout, kairos node reboot), resetting exim's
+  # spamd connection mid-scan ("Connection reset by peer" / "cannot parse spamd
+  # output" in exim paniclog).
+  externalTrafficPolicy: Local
   ports:
     - name: spamd
       port: 783

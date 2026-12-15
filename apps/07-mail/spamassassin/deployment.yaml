@@ -20,6 +20,13 @@ spec:
       labels:
         app: spamd
     spec:
+      # Let in-flight SPAMC scans finish before spamd gets SIGTERM. The pod is
+      # removed from Service endpoints as soon as deletion starts, so the preStop
+      # sleep only drains already-accepted connections (scans take 1-3s); without
+      # it spamd kills its children mid-scan and exim logs "Connection reset by
+      # peer" / "cannot parse spamd output" in paniclog on every pod restart
+      # (sa-update rollout, image update, kairos node upgrade).
+      terminationGracePeriodSeconds: 60
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -46,6 +53,10 @@ spec:
         - name: spamd
           image: harbor.k8s.musikcheck.dk/mail/spamd:4.0.2-3.4 # {"$imagepolicy": "flux-system:spamassassin"}
           command: ["/usr/sbin/spamd"]
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 15"]
           args:
             - "--listen"
             - "0.0.0.0:783"

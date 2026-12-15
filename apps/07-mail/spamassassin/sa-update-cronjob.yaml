@@ -39,15 +39,16 @@ spec:
               # so bitnami/kubectl:1.37 was ImagePullBackOff forever and sa-update never ran.
               # Pull goes through the Harbor dockerhub proxy cache (node registries.yaml mirror).
               image: bitnami/kubectl:latest
-              command: ["kubectl"]
+              # `kubectl delete pods` bypasses the PDB and kills ALL spamd pods at once,
+              # resetting every in-flight exim spamd connection (paniclog: "Connection
+              # reset by peer"). A rollout restart honors maxSurge=1/maxUnavailable=0, so
+              # a new pod is Ready before the old one is terminated (and the old pod then
+              # drains via its preStop hook). NOTE: do NOT use `spamd --reload`/SIGHUP
+              # instead - in SA 4.0.2 SIGHUP closes the listen socket for ~2s and kills
+              # children mid-scan, which produces the same exim errors.
+              command: ["/bin/sh", "-c"]
               args:
-                - delete
-                - pods
-                - -n
-                - mail
-                - -l
-                - app=spamd
-                - --ignore-not-found=true
+                - "kubectl rollout restart deployment/spamd -n mail && kubectl rollout status deployment/spamd -n mail --timeout=10m"
           volumes:
             - name: bayes
               persistentVolumeClaim:
